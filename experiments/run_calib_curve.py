@@ -17,7 +17,8 @@ import core.run_xsubject_hd as H
 
 PRESET, R, WIDTH, N_ENS = 'full', 4, 128, 3
 FRACS = [0.05, 0.1, 0.2, 0.4, 0.7, 1.0]
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS = os.environ.get("WARD_RESULTS",
+                        os.path.join(os.path.dirname(__file__), "..", "results"))
 
 
 def run():

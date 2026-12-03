@@ -113,12 +113,17 @@ class UNet1D(nn.Module):
         return self.out(h)[..., :T0]
 
 
-def build_model(c_in, model_type='tcn', width=128):
-    return UNet1D(c_in, width=width) if model_type == 'unet' else TCN(c_in, width=width)
+DILATIONS = (1, 2, 4, 8, 16, 32, 64)     # reference receptive field (~1 s at 100 Hz)
 
 
-def mcorr(yt, yp):  # yt,yp: (T,5)
-    return float(np.mean([pearsonr(yt[:, f], yp[:, f])[0] for f in range(5)]))
+def build_model(c_in, model_type='tcn', width=128, dilations=None, n_out=5):
+    if model_type == 'unet':
+        return UNet1D(c_in, width=width, n_out=n_out)
+    return TCN(c_in, width=width, dilations=tuple(dilations or DILATIONS), n_out=n_out)
+
+
+def mcorr(yt, yp):  # yt,yp: (T, n_out)
+    return float(np.mean([pearsonr(yt[:, f], yp[:, f])[0] for f in range(yt.shape[1])]))
 
 
 def corr_loss(pred, targ):
@@ -130,24 +135,33 @@ def corr_loss(pred, targ):
 
 
 def _segments(X, Y, seg=SEG, stride=None):
-    """list of (C_in, seg) / (5, seg) training segments from a continuous (C_in,T)/(5,T) pair."""
+    """list of (C_in, seg) / (n_out, seg) training windows from a (C_in,T)/(n_out,T) pair.
+
+    A sequence shorter than the window would yield a short slice that then fails to stack against
+    the others, so it is an error here rather than a confusing shape mismatch later. AJILE12 reach
+    segments are a few hundred frames at 30 Hz, so its runner passes a smaller `seg`."""
     stride = stride or seg // 2; T = X.shape[1]
+    if T < seg:
+        raise ValueError(f"sequence of {T} frames is shorter than the {seg}-frame training window")
     idx = list(range(0, max(1, T - seg + 1), stride))
     xs = np.stack([X[:, i:i + seg] for i in idx]); ys = np.stack([Y[:, i:i + seg] for i in idx])
     return xs.astype(np.float32), ys.astype(np.float32)
 
 
 def train_predict(Xtr, Ytr, Xva, Yva, Xte, seed=0, width=128, epochs=MAX_EPOCH,
-                  init_state=None, lr=2e-3, model_type='tcn'):
+                  init_state=None, lr=2e-3, model_type='tcn', dilations=None, n_out=None,
+                  seg=SEG):
     """train seq2seq decoder on segments (MSE + corr loss), early-stop on val continuous corr, predict
     full test seq. Xtr/Ytr: list of (C_in,T)/(5,T) per donor (or single target). init_state warm-starts.
     model_type: 'tcn' or 'unet'. Returns (smoothed_test_pred, best_val_corr, best_state)."""
     torch.manual_seed(seed)
     Ym = np.concatenate([y for y in Ytr], axis=1).mean(1, keepdims=True)
     Ys = np.concatenate([y for y in Ytr], axis=1).std(1, keepdims=True) + 1e-6
-    segs = [_segments(x, (y - Ym) / Ys) for x, y in zip(Xtr, Ytr)]
+    segs = [_segments(x, (y - Ym) / Ys, seg=seg) for x, y in zip(Xtr, Ytr)]
     Xs = np.concatenate([s[0] for s in segs]); Ysg = np.concatenate([s[1] for s in segs])
-    model = build_model(Xtr[0].shape[0], model_type=model_type, width=width).to(DEV)
+    n_out = n_out or Ytr[0].shape[0]          # 5 fingers on Stanford, 2 wrist coordinates on AJILE12
+    model = build_model(Xtr[0].shape[0], model_type=model_type, width=width, dilations=dilations,
+                        n_out=n_out).to(DEV)
     if init_state is not None: model.load_state_dict(init_state)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
@@ -169,25 +183,35 @@ def train_predict(Xtr, Ytr, Xva, Yva, Xte, seed=0, width=128, epochs=MAX_EPOCH,
         else:
             bad += 1
             if bad >= PATIENCE: break
+    if best_state is None:
+        # Every epoch's validation correlation was NaN or never beat the initial -1, so there is no
+        # best model to restore. Passing None to load_state_dict raises somewhere far from the
+        # cause, so say what actually happened.
+        raise RuntimeError(
+            "training produced no improving epoch: the validation correlation was never finite. "
+            "Usual causes are non-finite features or targets, or a validation slice in which some "
+            "target dimension is constant. Check the inputs before rerunning.")
     model.load_state_dict(best_state); model.eval()
     with torch.no_grad():
         pe = (model(torch.tensor(Xte[None], device=DEV))[0].cpu().numpy() * Ys + Ym).T
     return gaussian_filter1d(pe, SMOOTH, axis=0), best, best_state
 
 
-def train_predict_ens(Xtr, Ytr, Xva, Yva, Xte, n_ens=3, width=128, epochs=MAX_EPOCH, model_type='tcn', seeds=None):
+def train_predict_ens(Xtr, Ytr, Xva, Yva, Xte, n_ens=3, width=128, epochs=MAX_EPOCH, model_type='tcn',
+                      seeds=None, dilations=None):
     """n_ens-seed ensemble: average the (smoothed) continuous test predictions across seeds.
     Pass an explicit `seeds` list to control which seeds (default range(n_ens))."""
     sds = range(n_ens) if seeds is None else seeds
     preds, vals = [], []
     for sd in sds:
-        p, v, _ = train_predict(Xtr, Ytr, Xva, Yva, Xte, seed=sd, width=width, epochs=epochs, model_type=model_type)
+        p, v, _ = train_predict(Xtr, Ytr, Xva, Yva, Xte, seed=sd, width=width, epochs=epochs,
+                                model_type=model_type, dilations=dilations)
         preds.append(p); vals.append(v)
     return np.mean(preds, axis=0), float(np.mean(vals))
 
 
 def xsub_finetune_ens(Xdon, Ydon, Xtt, Ytt, Xva, Yva, Xte, n_ens=3, width=128,
-                      ft_epochs=40, ft_lr=5e-4, model_type='tcn', seeds=None):
+                      ft_epochs=40, ft_lr=5e-4, model_type='tcn', seeds=None, dilations=None):
     """donor-pretrain -> light target fine-tune (CORTEG-comparable minimal-calibration protocol).
     Per seed: train TCN on the 6 donors (early-stop on target val), then warm-start fine-tune on the
     TARGET's own train slice (fewer epochs, lower lr). Average test predictions over seeds.
@@ -195,9 +219,11 @@ def xsub_finetune_ens(Xdon, Ydon, Xtt, Ytt, Xva, Yva, Xte, n_ens=3, width=128,
     sds = range(n_ens) if seeds is None else seeds
     preds = []
     for sd in sds:
-        _, _, st = train_predict(Xdon, Ydon, Xva, Yva, Xte, seed=sd, width=width, model_type=model_type)
+        _, _, st = train_predict(Xdon, Ydon, Xva, Yva, Xte, seed=sd, width=width,
+                                 model_type=model_type, dilations=dilations)
         p, _, _ = train_predict([Xtt], [Ytt], Xva, Yva, Xte, seed=sd, width=width,
-                                init_state=st, epochs=ft_epochs, lr=ft_lr, model_type=model_type)
+                                init_state=st, epochs=ft_epochs, lr=ft_lr, model_type=model_type,
+                                dilations=dilations)
         preds.append(p)
     return np.mean(preds, axis=0)
 

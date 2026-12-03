@@ -23,7 +23,8 @@ from core.bttn_finger import set_preset
 PRESET, R, WIDTH = 'full', 4, 128
 SUBJECTS9 = ['bp', 'cc', 'zt', 'jp', 'ht', 'mv', 'wc', 'wm', 'jc']   # full library
 SUBJECTS7 = ['bp', 'zt', 'jp', 'ht', 'mv', 'wc', 'jc']              # the manuscript subset
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS = os.environ.get("WARD_RESULTS",
+                        os.path.join(os.path.dirname(__file__), "..", "results"))
 
 
 def align_all(subjects):

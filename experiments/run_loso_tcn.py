@@ -21,7 +21,8 @@ GRID = [
     dict(preset='full', R=4, width=128, n_ens=3),   # 2  + low-freq (LMP) features
     dict(preset='full', R=4, width=192, n_ens=3),   # 3  + low-freq + wider
 ]
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS = os.environ.get("WARD_RESULTS",
+                        os.path.join(os.path.dirname(__file__), "..", "results"))
 
 
 def run(task):

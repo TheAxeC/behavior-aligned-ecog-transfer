@@ -50,7 +50,7 @@ def run():
             ax.set_xticks([]); ax.set_yticks([]); ax.set_aspect("equal")
             if i == 0: ax.set_title(FINGERS[f], fontsize=11)
             if f == 0: ax.set_ylabel(c, fontsize=12, rotation=0, ha="right", va="center")
-    fig.suptitle("Private finger-aligned spatial filters on cortex (lateral view) — the behavioral alignment",
+    fig.suptitle("Private finger-aligned spatial filters on cortex (lateral view): the behavioral alignment",
                  fontsize=12)
     fig.tight_layout(rect=[0, 0, 1, 0.97])
     p = os.path.join(OUT, "finger_spatial_maps.png")

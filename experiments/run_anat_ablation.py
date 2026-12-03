@@ -23,7 +23,8 @@ import core.run_xsubject_hd as H
 A = 20          # anatomical anchors (match 5R=20 component count for a fair comparison)
 SIGMA = 12.0
 WIDTH, N_ENS = 128, 3
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS = os.environ.get("WARD_RESULTS",
+                        os.path.join(os.path.dirname(__file__), "..", "results"))
 
 
 def locs(c):

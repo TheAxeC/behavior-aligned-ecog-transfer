@@ -27,7 +27,10 @@ PRESETS = {
 HG = [70, 150]; SMOOTH = 6; R = 2
 ALPHAS = [10., 100., 1e3, 1e4]
 SUBJECTS = ['bp', 'zt', 'jp', 'ht', 'mv', 'wc', 'jc']
-DATA = os.path.expanduser("~/data/stanford_fingerflex/{c}/{c}_fingerflex.mat")
+# Stanford fingerflex root. Defaults to ~/data (the hub's local-data rule); SLURM jobs point
+# WARD_DATA at the node-local /local/<jobid> copy so the hot reads never hit NFS home.
+DATA_ROOT = os.path.expanduser(os.environ.get("WARD_DATA", "~/data/stanford_fingerflex"))
+DATA = os.path.join(DATA_ROOT, "{c}", "{c}_fingerflex.mat")
 
 # set by run()
 DS = STEP = None; BANDS = None; LAGS = None
@@ -40,11 +43,15 @@ def norm(x):
 def ds(a): return a[::STEP]
 
 def spatial_filters(x_tr, y_tr, r=R):
-    """sign-consistent finger-aligned spatial filters (n_ch x 5r), supervised on the calib slice."""
+    """sign-consistent behaviour-aligned spatial filters (n_ch x D*r), supervised on the calib slice.
+
+    D is the number of behavioural dimensions the target carries: five finger flexions on the
+    Stanford recordings, two cursor coordinates on the Miller tracking tasks. The construction does
+    not otherwise change."""
     xs = norm(x_tr); sos = butter(4, HG, btype='bandpass', fs=FS, output='sos')
     hg = ds(np.abs(hilbert(sosfiltfilt(sos, xs, axis=0), axis=0))); Y = ds(zscore(y_tr, axis=0))
     n = min(len(hg), len(Y)); hg, Y = zscore(hg[:n], axis=0), Y[:n]; cols = []
-    for f in range(5):
+    for f in range(Y.shape[1]):
         w = hg.T @ Y[:, f] / len(Y)
         cols.append(w / (np.linalg.norm(w) + 1e-9))
         if r >= 2:
@@ -72,7 +79,7 @@ def aligned_feats(c, W):
     x, y = load(c); F = spec(norm(x)); F = np.einsum('ck,tcf->tkf', W, F, optimize=True)
     X = lagflat(F); Y = target(y)[:len(X)]; return zscore(X, axis=0).astype(np.float32), Y
 
-def mcorr(yt, yp): return float(np.mean([pearsonr(yt[:, f], yp[:, f])[0] for f in range(5)]))
+def mcorr(yt, yp): return float(np.mean([pearsonr(yt[:, f], yp[:, f])[0] for f in range(yt.shape[1])]))
 def ridge_cv(Xtr, Ytr, Xva, Yva):
     best, a0 = -1, ALPHAS[0]
     for a in ALPHAS:

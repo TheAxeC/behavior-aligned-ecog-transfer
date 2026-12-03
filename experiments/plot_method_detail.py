@@ -64,7 +64,7 @@ def run():
     sc = axA.scatter(L[:, 1], L[:, 2], c=w, s=130, cmap="RdBu_r",
                      vmin=-np.abs(w).max(), vmax=np.abs(w).max(), edgecolors="k", linewidths=0.5)
     axA.set_aspect("equal"); axA.axis("off")
-    axA.set_title("(A) Behavior-aligned filter $\\varphi$ — subject zt, index finger\n"
+    axA.set_title("(A) Behavior-aligned filter $\\varphi$: subject zt, index finger\n"
                   "channel correlation(high-$\\gamma$, flexion) on the grid", fontsize=11.5)
     cb = fig.colorbar(sc, ax=axA, fraction=0.045, pad=0.02); cb.set_label("corr.", fontsize=10)
     axA.text(0.5, -0.06, "focal sensorimotor weighting, not the whole grid",
@@ -120,7 +120,7 @@ def run():
     axC.set_xlim(-1, nT + 6); axC.set_ylim(-0.5, len(dil) + 0.9); axC.axis("off")
     axC.text(0.5, -0.12, "causal, length-preserving; receptive field grows to ~1 s without downsampling",
              transform=axC.transAxes, ha="center", va="top", fontsize=10, style="italic", color="#555")
-    axC.set_title("(C) Shared TCN decoder $g$ — stacked dilated causal convolutions", fontsize=11.5, loc="left")
+    axC.set_title("(C) Shared TCN decoder $g$: stacked dilated causal convolutions", fontsize=11.5, loc="left")
 
     p = os.path.join(OUT, "method_detail.png")
     fig.savefig(p, dpi=170, bbox_inches="tight"); print("wrote", p)

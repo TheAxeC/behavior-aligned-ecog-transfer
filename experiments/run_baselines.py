@@ -20,7 +20,8 @@ from core.seq_decoder import (aligned_seq, raw_first43_seq, split,
 from core.bttn_finger import set_preset
 
 PRESET, R, WIDTH, N_ENS = 'full', 4, 128, 3
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS = os.environ.get("WARD_RESULTS",
+                        os.path.join(os.path.dirname(__file__), "..", "results"))
 
 
 def build(cond):
