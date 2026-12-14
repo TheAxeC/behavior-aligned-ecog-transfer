@@ -23,7 +23,10 @@ experiments/   the runners that produce the results + figures
   run_anat_ablation.py anatomical-align + donor-count -> results/ward_anat_ablation.csv
   run_robustness.py       robustness (full9ens | permute | seedsweep | donorbars) -> results/ward_*.csv
   plot_method.py, plot_method_detail.py, plot_interp.py, plot_calib.py   the figures -> results/interp/
-hpc/           the SLURM scripts (.slurm) for the cluster runs
+hpc/           the SLURM scripts (.slurm) for the cluster runs, the one command run_all.sh, the
+               cluster settings cluster.sh, the env build env_build.sh with python.sh and the
+               lock files requirements-lock-<env>.txt, the env staging env_stage.sh and
+               env_guard.sh, and the node-local scratch scratch.sh and scratch_common.sh
 results/       generated CSVs + figures (regenerable; not in the deposit)
 paper.py       rebuild the figures
 ```
@@ -32,20 +35,22 @@ The algorithm lives in `core/`: the alignment in `run_xsubject_hd.py::spatial_fi
 
 ## Reproduce
 
-This is an HPC project: the result tables are GPU leave-one-subject-out sweeps (one SLURM job each on the UTwente cluster), and the four figures draw locally on any machine. Three steps.
+This is an HPC project: the result tables are GPU leave-one-subject-out sweeps (one SLURM job each, on the UTwente cluster or any other SLURM cluster), and the four figures draw locally on any machine. Three steps.
 
 **1. Set up (once).**
 ```bash
 pip install -r requirements.txt          # numpy scipy scikit-learn torch matplotlib
 ```
-- Build the env tarball `~/envs/afnet_env3.tar.gz` and sync this `code/` to `~/projects/ward/code` (each job stages the env to node-local `/local`; re-sync after any edit).
-- Download the data (public): Stanford fingerflex library to `~/data/stanford_fingerflex/<c>/<c>_fingerflex.mat` (Stanford Digital Repository PURL `zk881ps0522`, CC BY-SA).
+- Copy this project to the cluster (any folder; re-sync `code/` after any edit) and build the env tarballs on the login node, from `code/`: `bash -l hpc/env_build.sh` builds `~/envs/afnet_env3.tar.gz` (every job except the CORTEG ones and `ward_ajile_prep.slurm`) and `~/envs/corteg_env.tar.gz` (the CORTEG jobs and `ward_ajile_prep.slurm`). Each env carries its own Python 3.10.12 and installs the exact packages of `hpc/requirements-lock-afnet_env3.txt` or `hpc/requirements-lock-corteg_env.txt`; each job extracts its env once per node to node-local disk (`$SCRATCH_ROOT`, default `/local`).
+- For the revision jobs: clone CORTEG to `external/CORTEG` beside `code/` (or set `CORTEG_REPO` to the clone) and download the ST-EEGFormer-small checkpoint to `~/models/corteg/experiment3_small/checkpoint-300.pth`.
+- Download the data (public): Stanford fingerflex library to `~/data/stanford_fingerflex/<c>/<c>_fingerflex.mat` (Stanford Digital Repository PURL `zk881ps0522`, CC BY-SA). For the revision jobs also: the cursor-tracking archives `mouse_track.zip` and `joystick_track.zip` of the same PURL to `~/data/miller-ecog-library/` (`curl -fsSL -o ~/data/miller-ecog-library/<task>.zip https://stacks.stanford.edu/file/druid:zk881ps0522/<task>.zip`), AJILE12 to `~/data/ajile12` (DANDI dandiset 000055, the 12 sessions the coverage audit read, 171 GB: `bash hpc/fetch_data.sh ajile12`) and WAY-EEG-GAL to `~/data/way-eeg-gal` (figshare collection 988376, 10 GB: `bash hpc/fetch_data.sh way-eeg-gal`).
 
 **2. Run every table (one command, on the cluster).**
 ```bash
-bash hpc/run_all.sh        # submits all 8 GPU jobs, then exits; watch: squeue -u $USER
+bash hpc/run_all.sh submission   # submits the 8 GPU jobs of the original submission, then exits; watch: squeue -u $USER
+bash hpc/run_all.sh              # the same plus the revision jobs
 ```
-Each job writes one CSV to `results/`:
+Job logs go to `code/logs/`. Each job of the original submission writes one CSV to `results/`:
 
 | SLURM job | runner | output CSV | manuscript |
 |---|---|---|---|
@@ -71,6 +76,28 @@ python paper.py        # all 4 figures -> results/interp/  (Figures 1-3 need ~/d
 | Figure 2, method detail | `experiments/plot_method_detail.py` | `~/data/stanford_fingerflex` |
 | Figure 3, finger spatial maps | `experiments/plot_interp.py` | `~/data/stanford_fingerflex` |
 | Figure 4, calibration curve | `experiments/plot_calib.py` | `results/ward_calib_curve.csv` (no raw data) |
+
+### Running on another cluster
+
+`hpc/run_all.sh` reads its cluster settings from environment variables, each defaulting to the value the reported runs used (`hpc/cluster.sh`), passes them to every `sbatch` call, and stops before it submits anything when one of them does not exist on the cluster it runs on (`sbatch --test-only` on every job script it submits):
+
+| Variable | Default | What it sets |
+| --- | --- | --- |
+| `GPU_PARTITION` | `main-gpu` | partition of the GPU jobs |
+| `GPU_GRES` | `gpu:1` | GPU request of each GPU job; empty: the `--gres` line of each job script |
+| `GPU_CONSTRAINT` | empty | node feature of the GPU jobs (the GPU model); empty: any node |
+| `GPU_EXCLUDE` | `ctit088` | nodes the GPU jobs avoid; empty: none |
+| `CPU_PARTITION` | `main-cpu` | partition of the jobs that use no GPU; empty: the `--partition` line of each job script |
+| `SLURM_QOS` | empty | quality of service of every job; empty: the cluster default |
+| `SCRATCH_ROOT` | `/local` | node-local disk the jobs stage the environments and work on |
+| `ENV_PYTHON` | empty | the Python that builds the packed environments and runs them on the nodes; empty: the Python 3.10.12 each environment carries in its `python/` folder |
+
+For example: `GPU_PARTITION=gpu CPU_PARTITION=cpu GPU_EXCLUDE= SCRATCH_ROOT=/scratch bash hpc/run_all.sh`. Every job finds the code in the folder it was submitted from (`$SLURM_SUBMIT_DIR`), so a job submitted by hand is submitted from `code/` as well, with the options of `hpc/cluster.sh`: `cd code && source hpc/cluster.sh && sbatch "${GPU_SBATCH[@]}" hpc/ward_tcn.slurm`.
+
+- `GPU_EXCLUDE`: the reported GPU runs avoided `ctit088`, a node whose system Python is 3.12 while the environments are built for 3.10. The jobs run the Python the environment carries, so that node can run them; the default keeps the GPU jobs on the nodes the reported runs used. On another cluster set it empty or to the nodes to avoid there. The CPU jobs exclude no node.
+- `ENV_PYTHON`: when set, it must be a Python 3.10 on the login node, where `hpc/env_build.sh` builds the environments with it, and at the same path on the compute nodes; a job stops on a node where it is a different minor version (`hpc/env_guard.sh`).
+- GPU model: the reported runs did not pin one (any GPU of `main-gpu` except `ctit088`). The GPU runs are nondeterministic, so a rerun is compared with the reported values within their seed band, not byte for byte.
+- Modules: no job script, and neither `hpc/run_all.sh` nor `hpc/env_build.sh`, has a `module load` line; each environment carries its own Python and its packages, so there is nothing to load instead on another cluster.
 
 ## Method
 

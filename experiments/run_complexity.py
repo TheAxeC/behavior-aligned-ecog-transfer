@@ -11,7 +11,7 @@ Three things are measured separately, because a clinic pays all three:
 FLOPs are counted analytically from the shapes each layer actually sees during a forward pass
 (hooks), so padding and dilation are accounted for. We report MACs and FLOPs = 2 x MACs.
 
-Run: python3 -m experiments.run_complexity   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_complexity   (from code/)
 """
 import os, csv, time
 import numpy as np

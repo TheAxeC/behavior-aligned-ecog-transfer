@@ -5,7 +5,7 @@ Per config (SLURM_ARRAY_TASK_ID), leave-one-subject-out over the 7 subjects:
   XSUB   : TCN trained on the 6 DONORS' aligned sequences, eval on target  (cross-subject; bar ~0.55)
 3-seed ensemble. Writes results/ward_tcn_loso_<task>.csv.
 
-Run: python3 -m experiments.run_loso_tcn <task_id>   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_loso_tcn <task_id>   (from code/)
 """
 import sys, os, time, csv
 import numpy as np

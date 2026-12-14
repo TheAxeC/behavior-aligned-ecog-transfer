@@ -11,7 +11,7 @@ Modes (argv[1]):
                       supervised front-end". 7 subjects, n_ens=3, reports real vs permuted-target.
   donorbars <k>     : donor-count k with resampled donor subsets (error bars) for the behavioral method.
 
-Run (from ~/projects/ward/code):  python3 -m experiments.run_robustness <mode> [arg]
+Run (from code/):  python3 -m experiments.run_robustness <mode> [arg]
 """
 import sys, os, time, csv
 import numpy as np

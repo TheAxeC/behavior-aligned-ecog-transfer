@@ -78,7 +78,7 @@ def clean(subject):
 def _extractor():
     """CORTEG's own feature extractor, imported from the cloned repository (never vendored)."""
     import importlib.util
-    root = os.environ.get("CORTEG_REPO", os.path.expanduser("~/projects/ward/external/CORTEG"))
+    root = os.environ.get("CORTEG_REPO", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "external", "CORTEG"))
     path = os.path.join(root, "data", "stanford_preprocessing",
                         "prepare_taskFormatedData_Stanford.py")
     if not os.path.exists(path):

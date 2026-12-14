@@ -5,7 +5,7 @@ shared decoder is donor-pretrained then fine-tuned on increasing slices of the t
 training data; we report mean-over-fingers r vs calibration minutes. The practical hook +
 the head-to-head with CORTEG's 10-30 min calibration.
 
-Run: python3 -m experiments.run_calib_curve   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_calib_curve   (from code/)
 """
 import os, time, csv
 import numpy as np

@@ -12,7 +12,7 @@ Per config, full LOSO over the 7 subjects (within / frozen-decoder / minimal-cal
 the deployment cost: decoder parameter count, donor-pretrain wall-clock, and the fine-tune
 wall-clock that IS the calibration cost. Writes results/ward_hparam_<task>.csv.
 
-Run: python3 -m experiments.run_hparam_grid <task_id>   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_hparam_grid <task_id>   (from code/)
 """
 import sys, os, time, csv
 import numpy as np

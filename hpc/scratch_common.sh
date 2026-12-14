@@ -1,16 +1,16 @@
-# Per-job scratch handling, shared by EVERY ward SLURM script regardless of which env it uses.
-# Source it AFTER the job has staged its env and set PYTHONPATH.
+# Per-job scratch handling, shared by every ward SLURM job whichever env it uses. Source it after
+# hpc/env_stage.sh:
 #
-#   source "${SLURM_SUBMIT_DIR:-$HOME/projects/ward/code}/hpc/scratch_common.sh"
+#   source "$WARD_CODE/hpc/scratch_common.sh"
 #
-# It creates /local/$SLURM_JOB_ID, points TMPDIR and WARD_RESULTS at it, and registers a trap that
-# copies results back to home and then removes the directory. SLURM does not create or remove this
-# directory: the prolog only drops caches and the epilog is a bare `exit 0`. Writing job output to
-# NFS home is what strained the shared storage server and drew two direct requests from the HPC
-# admins (2026-07-15, 2026-07-30); see docs/HPC-UTwente-howto.md section 2a.
-export SCRATCH="/local/${SLURM_JOB_ID}"
+# It creates $SCRATCH_ROOT/$USER/$SLURM_JOB_ID on node-local disk, points TMPDIR and WARD_RESULTS at
+# it, and registers a trap that copies the results to the code folder's results/ and then removes the
+# folder. SLURM does not create or remove this folder: the prolog only drops caches and the epilog is a
+# bare `exit 0`. Job output written to the shared home file system strains its storage server; see
+# docs/HPC-UTwente-howto.md section 2a.
+export SCRATCH="${SCRATCH_ROOT:-/local}/$USER/${SLURM_JOB_ID}"
 export WARD_RESULTS="$SCRATCH/results"
-WARD_RESULTS_HOME="${WARD_RESULTS_HOME:-$HOME/projects/ward/code/results}"
+WARD_RESULTS_HOME="${WARD_RESULTS_HOME:-$WARD_CODE/results}"
 
 stage_out_results() {
   if [ -d "$WARD_RESULTS" ] && [ -n "$(ls -A "$WARD_RESULTS" 2>/dev/null)" ]; then

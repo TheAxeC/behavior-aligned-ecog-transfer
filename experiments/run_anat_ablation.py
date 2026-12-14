@@ -8,7 +8,7 @@ Two robustness analyses for the cross-subject decoder:
        k = 1,2,4,6 donors - quantifies the population-prior claim.
 Same TCN, same LOSO, same eval. full preset, width 128, 3-seed ensemble.
 
-Run: python3 -m experiments.run_anat_ablation   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_anat_ablation   (from code/)
 """
 import os, time, csv
 import numpy as np, scipy.io as sio

@@ -14,7 +14,7 @@ Both regimes are reported per head. The frozen-decoder column adapts ONLY the he
 minimal-calibration column adapts the head and the decoder. One array task per head.
 Writes results/ward_learned_align_<kind>.csv.
 
-Run: python3 -m experiments.run_learned_align <task_id|kind>   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_learned_align <task_id|kind>   (from code/)
 """
 import sys, os, csv, time
 import numpy as np

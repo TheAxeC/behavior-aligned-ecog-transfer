@@ -9,7 +9,7 @@ Reports cross-subject zero-shot + minimal-calibration(fine-tuned) for each. The 
 regime is ZERO-SHOT: does a donor decoder transfer WITHOUT our behavior-defined components?
 (External SOTA - FingerFlex / CORTEG - cited from their papers; not re-run.)
 
-Run: python3 -m experiments.run_baselines   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_baselines   (from code/)
 """
 import os, time, csv
 import numpy as np

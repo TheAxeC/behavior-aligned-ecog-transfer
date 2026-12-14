@@ -1,5 +1,6 @@
 # Generated, cached and dead-end files, which are not part of this deposit.
 results/
+logs/
 attic/
 __pycache__/
 *.py[cod]

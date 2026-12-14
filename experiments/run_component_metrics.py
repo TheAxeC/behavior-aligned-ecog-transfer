@@ -20,7 +20,7 @@ independently shuffled finger labels. A supervised projection with no shared axi
 so it keeps within-subject structure; if the metrics survive there too, the components are not
 carrying cross-subject correspondence. Writes results/ward_component_metrics.csv.
 
-Run: python3 -m experiments.run_component_metrics   (from ~/projects/ward/code)
+Run: python3 -m experiments.run_component_metrics   (from code/)
 """
 import os, csv, itertools
 import numpy as np
